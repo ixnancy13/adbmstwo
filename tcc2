@@ -1,0 +1,77 @@
+
+DROP TABLE IF EXISTS StudentEnrollments;
+
+CREATE TABLE StudentEnrollments (
+    enrollment_id INT PRIMARY KEY,
+    student_name VARCHAR(100) NOT NULL,
+    course_id VARCHAR(10) NOT NULL,
+    enrollment_date DATE NOT NULL,
+    UNIQUE (student_name, course_id)  -- prevents duplicate enrollments
+);
+
+-- Insert initial sample data
+INSERT INTO StudentEnrollments (enrollment_id, student_name, course_id, enrollment_date)
+VALUES
+(1, 'Ashish', 'CSE101', '2024-07-01'),
+(2, 'Smaran', 'CSE102', '2024-07-01'),
+(3, 'Vaibhav', 'CSE101', '2024-07-01');
+
+
+
+-- Simulate User A inserting a duplicate enrollment
+START TRANSACTION;
+
+INSERT INTO StudentEnrollments (enrollment_id, student_name, course_id, enrollment_date)
+VALUES (4, 'Ashish', 'CSE101', '2024-07-02');  -- Fails due to UNIQUE constraint
+
+ROLLBACK;  -- ensures no partial insert
+
+-- Verify table state
+SELECT * FROM StudentEnrollments;
+
+
+-- User A locks the row
+START TRANSACTION;
+
+SELECT * 
+FROM StudentEnrollments
+WHERE student_name = 'Ashish' AND course_id = 'CSE101'
+FOR UPDATE;  -- locks the row for this transaction
+
+-- Keep transaction open for demonstration
+-- (User B in another session attempting update will be blocked)
+
+-- User A updates the enrollment_date
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-08-01'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+
+COMMIT;  -- unlocks the row
+
+
+-- User A starts transaction and locks row
+START TRANSACTION;
+
+SELECT * 
+FROM StudentEnrollments
+WHERE student_name = 'Ashish' AND course_id = 'CSE101'
+FOR UPDATE;
+
+-- User A updates the enrollment_date
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-09-01'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+
+COMMIT;  -- unlocks the row
+
+-- User B (concurrent session) now updates same row
+START TRANSACTION;
+
+UPDATE StudentEnrollments
+SET enrollment_date = '2024-10-01'
+WHERE student_name = 'Ashish' AND course_id = 'CSE101';
+
+COMMIT;
+
+-- Final table state
+SELECT * FROM StudentEnrollments;
